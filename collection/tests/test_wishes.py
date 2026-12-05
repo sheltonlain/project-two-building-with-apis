@@ -86,7 +86,7 @@ def test_the_nav_counts_only_my_active_wishes_and_updates_after_a_tile_wish(ash_
     make_wish(ash, "sv03.5-007", "Squirtle", fulfilled_at=timezone.now())  # fulfilled: not counted
     make_wish(make_user("misty"), "sv03.5-120", "Starmie")  # someone else's: not counted
 
-    page = ash_client.get(reverse("home")).content.decode()
+    page = ash_client.get(reverse("accounts:account")).content.decode()  # a page without TCGdex
     tile = wish(ash_client, "reverse").content.decode()
 
     assert nav_wish_count(page) == 2

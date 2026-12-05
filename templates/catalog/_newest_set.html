@@ -1,0 +1,40 @@
+{# The home page's newest main expansion, laid out like the search page's results. Card and #}
+{# "See all" links need sign-in, so signed-out visitors go through the login redirect and then #}
+{# on to the card or search. #}
+<section id="newest-set" aria-labelledby="newest-set-heading">
+  <h2 id="newest-set-heading" class="text-2xl font-bold mb-4">Newest set</h2>
+  {% if newest_set %}
+    {% url 'catalog:search' as search_url %}
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+      <p class="font-semibold">
+        {{ newest_set.name }}{% if newest_set.release_date %} <span class="font-normal opacity-70">· Released {{ newest_set.release_date|date:"M j, Y" }}</span>{% endif %}
+      </p>
+      <a href="{{ search_url }}?set={{ newest_set.id|urlencode }}" class="btn btn-sm btn-primary">See all {{ newest_set.card_count }} card{{ newest_set.card_count|pluralize }}</a>
+    </div>
+    <ul class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+      {% for card in newest_cards %}
+        {% url 'catalog:card_detail' card.id as card_url %}
+        <li class="card bg-base-100 shadow-sm">
+          <figure class="px-3 pt-3">
+            <a href="{{ card_url }}" class="block w-full" tabindex="-1" aria-hidden="true">
+              {% include "includes/card_image.html" with src=card.tile_image name=card.name number=card.local_id %}
+            </a>
+          </figure>
+          <div class="card-body p-3">
+            <h3 class="card-title text-base"><a href="{{ card_url }}" class="link link-hover">{{ card.name }}</a></h3>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% elif newest_unavailable %}
+    <div role="alert" class="alert alert-warning">
+      <span>We couldn't load the newest set from TCGdex, the card database. Check your internet connection, or try again in a minute.
+        <span data-search-countdown="{{ retry_delay }}">Trying again in {{ retry_delay }}s…</span></span>
+      <button type="button" class="btn btn-sm" hx-get="{% url 'home' %}" hx-headers='{"X-User-Retry": "1"}'
+              hx-target="#newest-set" hx-swap="outerHTML">Retry</button>
+    </div>
+    {# An ordinary request, not a user retry, so it never probes an open breaker; no history entry. #}
+    <div hidden hx-get="{% url 'home' %}" hx-trigger="load delay:{{ retry_delay }}s"
+         hx-target="#newest-set" hx-swap="outerHTML"></div>
+  {% endif %}
+</section>

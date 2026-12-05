@@ -61,6 +61,16 @@
     };
     window.addEventListener("online", () => window.retryCardImages());
     document.addEventListener("htmx:historyRestore", () => window.retryCardImages());
+
+    // A failed search, filter list or home page section retries itself after a countdown (an
+    // hx-trigger="load delay:Ns" element next to it); this counts those countdowns down.
+    setInterval(() => {
+      document.querySelectorAll("[data-search-countdown]").forEach((el) => {
+        const left = Math.max(0, Number(el.dataset.searchCountdown) - 1);
+        el.dataset.searchCountdown = left;
+        el.textContent = left ? `Trying again in ${left}s…` : "Trying again…";
+      });
+    }, 1000);
   </script>
 </body>
 </html>

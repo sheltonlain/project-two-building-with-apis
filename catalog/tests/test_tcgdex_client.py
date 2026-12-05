@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import date, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -197,14 +197,20 @@ def test_set_groups_list_series_newest_first_with_their_sets_newest_first_and_ar
 
     assert groups == [
         {
+            "id": "sv",
             "name": "Scarlet & Violet",
             "sets": [
                 {"id": "sv02", "name": "Paldea Evolved"},
                 {"id": "sv01", "name": "Scarlet & Violet"},
             ],
         },
-        {"name": "Sword & Shield", "sets": [{"id": "swsh1", "name": "Sword & Shield"}]},
         {
+            "id": "swsh",
+            "name": "Sword & Shield",
+            "sets": [{"id": "swsh1", "name": "Sword & Shield"}],
+        },
+        {
+            "id": "base",
             "name": "Base",
             "sets": [{"id": "base2", "name": "Jungle"}, {"id": "base1", "name": "Base Set"}],
         },
@@ -261,6 +267,67 @@ def test_a_series_detail_that_fails_makes_the_set_groups_unavailable():
 
     with pytest.raises(tcgdex.ProviderUnavailable):
         tcgdex.set_groups()
+
+
+SETS_URL = f"{tcgdex.BASE_URL}/sets"
+
+
+def fake_newest_series():
+    """TCG Pocket is the newest series, and the newest set in Scarlet & Violet is a promo set."""
+    details = {
+        "tcgp": ("Pokémon TCG Pocket", "2024-10-30", [("A1", "Genetic Apex")]),
+        "sv": (
+            "Scarlet & Violet",
+            "2023-03-31",
+            [
+                ("sv01", "Scarlet & Violet"),
+                ("sv02", "Paldea Evolved"),
+                ("svp", "SVP Black Star Promos"),
+            ],
+        ),
+        "swsh": ("Sword & Shield", "2020-02-07", [("swsh1", "Sword & Shield")]),
+    }
+    responses.get(SERIES_URL, json=[{"id": sid, "name": d[0]} for sid, d in details.items()])
+    for sid, (name, released, sets) in details.items():
+        responses.get(
+            f"{SERIES_URL}/{sid}",
+            json={
+                "id": sid,
+                "name": name,
+                "releaseDate": released,
+                "sets": [{"id": set_id, "name": set_name} for set_id, set_name in sets],
+            },
+        )
+
+
+@pytest.mark.django_db
+@responses.activate
+def test_newest_set_skips_pocket_and_promo_sets_and_is_cached():
+    fake_newest_series()
+    responses.get(
+        f"{SETS_URL}/sv02",
+        json={
+            "id": "sv02",
+            "name": "Paldea Evolved",
+            "releaseDate": "2023-06-09",
+            "cardCount": {"official": 193, "total": 279},
+        },
+    )
+
+    newest = tcgdex.newest_set()
+    calls_after_first = len(responses.calls)
+
+    assert newest == {
+        "id": "sv02",
+        "name": "Paldea Evolved",
+        "release_date": date(2023, 6, 9),
+        "card_count": 279,
+    }
+    assert tcgdex.newest_set() == newest
+    assert len(responses.calls) == calls_after_first  # the set detail is cached too
+    assert not any(
+        "/sets/A1" in c.request.url or "/sets/svp" in c.request.url for c in responses.calls
+    )
 
 
 @pytest.mark.django_db

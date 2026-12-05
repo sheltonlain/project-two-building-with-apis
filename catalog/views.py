@@ -15,6 +15,7 @@ from . import tcgdex
 from .models import Card
 
 PAGE_SIZE = 24
+HOME_CARDS = 12  # cards of the newest set shown on the home page
 FILTERS = ("name", "set", "rarity")
 RETRY_SPREAD = 3  # seconds; failed tiles retry up to this long after the breaker closes
 USER_RETRY_HEADER = "X-User-Retry"  # sent by Retry/"Try now" buttons, not by automatic loads
@@ -41,6 +42,40 @@ class TCGdexCaller:
         except tcgdex.ProviderUnavailable:
             self.probe = False
             raise
+
+
+class HomeView(TemplateView):
+    """The public home page: a welcome banner and the newest main expansion's first cards."""
+
+    template_name = "home.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        call = TCGdexCaller(self.request)
+        try:
+            newest = call(tcgdex.newest_set)
+            if newest is not None:
+                cards = call(tcgdex.search_cards, "", newest["id"])
+                context["newest_set"] = newest
+                context["newest_cards"] = sorted(cards, key=card_number_key)[:HOME_CARDS]
+        except tcgdex.ProviderUnavailable:
+            # The rest of the page still renders; the section retries itself like a failed search.
+            context["newest_unavailable"] = True
+            context["retry_delay"] = tcgdex.outage_seconds_left() + random.randint(0, RETRY_SPREAD)
+        return context
+
+    def get_template_names(self):
+        # The section's retries swap just the section; a history restore needs the whole page.
+        headers = self.request.headers
+        if headers.get("HX-Request") and not headers.get("HX-History-Restore-Request"):
+            return ["catalog/_newest_set.html"]
+        return [self.template_name]
+
+
+def card_number_key(card):
+    """Sort cards by number: numeric numbers in order (2 before 10), then others like "TG01"."""
+    number = card["local_id"]
+    return (0, int(number), "") if number.isdigit() else (1, 0, number)
 
 
 class SearchView(LoginRequiredMixin, TemplateView):

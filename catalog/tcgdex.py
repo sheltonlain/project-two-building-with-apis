@@ -7,6 +7,7 @@ this module's own exceptions, which views turn into user-facing messages.
 import hashlib
 import math
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from decimal import Decimal
 from urllib.parse import quote, urlencode
 
@@ -35,6 +36,7 @@ CENTS = Decimal("0.01")
 SERIES_FETCH_WORKERS = 8
 SET_GROUPS_KEY = "tcgdex:set-groups"
 RARITIES_KEY = "tcgdex:rarities"
+POCKET_SERIES_ID = "tcgp"  # TCG Pocket: digital-only cards, never featured as the newest set
 
 
 class TCGdexError(Exception):
@@ -212,7 +214,7 @@ def image_url(base, quality="high"):
 
 
 def set_groups(probe=False):
-    """Return the set dropdown options: [{"name": series name, "sets": [{"id", "name"}]}].
+    """Return the set dropdown options: [{"id", "name", "sets": [{"id", "name"}]}] per series.
 
     Series are ordered newest first by release date, and so are the sets inside each one. The
     set list itself doesn't say which series a set belongs to, so each series' detail is fetched
@@ -232,6 +234,45 @@ def cached_series_name(set_id):
         if any(item["id"] == set_id for item in group["sets"]):
             return group["name"]
     return ""
+
+
+def newest_set(probe=False):
+    """The newest main expansion: {"id", "name", "release_date", "card_count"}, or None.
+
+    It's the newest set in the set groups, skipping the TCG Pocket series (digital-only cards)
+    and promo sets. Its detail (release date, card count) is cached for 24 hours.
+    """
+    for group in set_groups(probe=probe):
+        if group.get("id") == POCKET_SERIES_ID:
+            continue
+        for item in group["sets"]:
+            if "promo" not in item["name"].casefold():
+                return set_detail(item["id"], probe=probe)
+    return None
+
+
+def set_detail(set_id, probe=False):
+    """One set's id, name, release date (a date, or None) and total card count, cached 24 hours."""
+    key = f"tcgdex:set:{set_id}"
+    detail = cache.get(key)
+    if detail is None:
+        detail = _fetch(f"sets/{quote(set_id, safe='')}", _set_detail, probe=probe)
+        cache.set(key, detail, OPTIONS_CACHE_SECONDS)
+    return detail
+
+
+def _set_detail(data):
+    released = data.get("releaseDate")
+    try:
+        release_date = date.fromisoformat(released) if released else None
+    except ValueError:
+        release_date = None
+    return {
+        "id": data["id"],
+        "name": data["name"],
+        "release_date": release_date,
+        "card_count": (data.get("cardCount") or {}).get("total") or 0,
+    }
 
 
 def rarities(probe=False):
@@ -261,6 +302,7 @@ def _load_set_groups():
     details.sort(key=lambda detail: detail.get("releaseDate") or "", reverse=True)
     return [
         {
+            "id": detail["id"],
             "name": detail["name"],
             "sets": [{"id": item["id"], "name": item["name"]} for item in reversed(detail["sets"])],
         }

@@ -28,6 +28,35 @@ Each entry has this shape:
     - **Deviations:** recommendations overridden, follow-up questions asked
     - **Sideways:** failures, wrong turns, and how they were caught
 
+## 2026-12-05 — Implemented UI improvements Phase 7: the home page's newest set
+
+### Prompts
+1. `/implement @project-two-weather-bot-32 @plans/ui-improvements.md implement phase 7`
+2. "yes, go ahead with all three" (approved the three TDD behaviors: the newest-set selection rules, the home page section, and the outage path)
+3. "Yes, go ahead" (approved test 1: Pocket and promo sets skipped, card count from `cardCount.total`, cached)
+4. "yes, go ahead with behavior 2"
+5. "Yes, go ahead" (approved test 2: the first 12 cards in number order, with card and "See all" links)
+6. "yes, go ahead with behavior 3" (also approved the root `conftest.py` that blocks requests a test hasn't faked)
+7. "Yes, go ahead" (approved test 3: the home page still loads during an outage, with a message and retry)
+8. "yes, go ahead" (the remaining tests: caching, the sign-in redirect, and the retry fragment)
+9. "It works but the UI looks bad. The cards are huge and the hint to sign in s off centered and awkawrd. Let's work on the UI"
+   - Clarifying answers: the off-centered text was the welcome banner's tagline; cards should be 6 per row.
+10. "Its all worse now. The card takes up the whole ppage. Try making it more like the search page"
+11. "all is good"
+12. Chose to add both proposed lines to CLAUDE.md and to update PROMPTS.md.
+
+### Summary
+- **Outcome:** `tcgdex.newest_set()` picks the newest set from the cached set groups, skipping the TCG Pocket series (`tcgp`) and sets named "promo". `tcgdex.set_detail()` fetches the set's release date and total card count and caches them for 24 hours. Set groups now carry each series' `id`. `/` became a public `HomeView` that shows the newest set's first 12 cards in card-number order (from the cached search by set), with card links to the card page and "See all N cards" linking to search filtered by the set. During an outage the section shows a message, a countdown, an automatic retry of the section alone, and a Retry button that sends `X-User-Retry`. The search page's countdown ticker moved to `base.html` so both pages share it. 7 new tests were added, and all 295 pass. All six acceptance criteria are ticked, and CLAUDE.md gained two lines.
+- **Deviations:**
+  - The first argument to `/implement` (`@project-two-weather-bot-32`) wasn't a file in this repo, so Claude used `prd/ui-improvements.md` (the plan's source PRD) instead.
+  - Claude chose `cardCount.total` over `official` for "See all N cards", because search returns every card in the set, including secret rares. The user accepted it.
+  - The user's 6-per-row card choice was dropped in favor of the search page's layout (4 per row) after the user asked for the home page to look more like search.
+- **Sideways:**
+  - **Tests calling the real API:** after the home page started calling TCGdex, four existing tests that load `/` were quietly calling the real TCGdex, and a fifth failed. A root `conftest.py` now blocks any request a test hasn't faked. The nav-count test in `collection/tests/test_wishes.py` reads the nav from the account page instead, because the home page tripped the circuit breaker before its tile wish.
+  - **TDD scaffolding:** test 3 first failed on an unhandled `ProviderUnavailable` rather than an assertion. A bare `except` that only recorded the outage was added so the test failed on the missing message.
+  - **Sign-in redirect test:** it first compared the whole redirect URL and failed, because Django leaves `/` unescaped in `next`. It was changed to compare the decoded `next` value instead.
+  - **UI rework:** the first layout had oversized cards (4 per row at laptop width) and a centered hero whose tagline looked awkward. The second try (a 6-per-row grid and a left-aligned banner card) looked worse to the user, with a card taking the whole page. The new classes were confirmed in the built stylesheet, so a cached older stylesheet was the likely cause. The final version reuses the search page's heading style, tile markup and grid, and the user approved it after a hard refresh.
+
 ## 2026-11-17 — Implemented Phase 14: the app's own REST API
 
 ### Prompts

@@ -23,7 +23,8 @@ A Django web app where signed-in collectors track the Pokémon cards they own an
 - After a tile action, the tile is drawn from the stored Card (`Card.as_detail()`), so actions don't depend on TCGdex.
 - Every user-owned query is scoped to the signed-in user; other users' objects return 404.
 - Settings are deploy-ready: secret key, debug and allowed hosts come from environment variables, loaded locally from a git-ignored `.env`.
-- Tests never call the real TCGdex API.
+- Tests never call the real TCGdex API; a root `conftest.py` blocks any HTTP request a test hasn't faked with `responses`.
+- The home page's newest set skips the TCG Pocket series and promo sets.
 - User-facing error messages describe what happened and what to try next, without assuming whose fault it is.
 - On SQLite, calculated decimals (annotations, aggregates) come back unrounded; round them to cents in the service or format them in the template.
 - Collection and wishlist Undo records (last 20 removals each) are kept in the session, not the database.

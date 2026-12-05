@@ -166,12 +166,12 @@ The home page becomes a public view.
 
 ### Acceptance criteria
 
-- [ ] Signed-in and signed-out visitors see the newest main expansion's name, release date and first 12 cards.
-- [ ] TCG Pocket and promo sets are never featured.
-- [ ] "See all N cards" opens search filtered to that set, and card clicks open the detail page. Signed-out visitors are sent to sign in, then on to the target.
-- [ ] The section's data is cached, so repeat home page loads don't call TCGdex.
-- [ ] During an outage the home page still loads, with the section's message and retry.
-- [ ] Tests fake TCGdex for the selection rules (Pocket/promo skipped), success and outage.
+- [x] Signed-in and signed-out visitors see the newest main expansion's name, release date and first 12 cards.
+- [x] TCG Pocket and promo sets are never featured.
+- [x] "See all N cards" opens search filtered to that set, and card clicks open the detail page. Signed-out visitors are sent to sign in, then on to the target.
+- [x] The section's data is cached, so repeat home page loads don't call TCGdex.
+- [x] During an outage the home page still loads, with the section's message and retry.
+- [x] Tests fake TCGdex for the selection rules (Pocket/promo skipped), success and outage.
 
 ---
 
